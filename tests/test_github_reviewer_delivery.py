@@ -2336,6 +2336,39 @@ def test_reviewer_scheduled_scan_keeps_the_label_path_unchanged(
     assert run.dispatcher.deliver.call_args.kwargs["delivery"] == "7:head-2"
 
 
+def test_large_diff_notice_tracks_the_deployed_retry_trigger(tmp_path, monkeypatch):
+    _module, run = _reviewer(tmp_path, monkeypatch)
+    run.config["max_diff_lines"] = 800
+    pr = _requested_pr()
+    pr.update(additions=800, deletions=1)
+    request = _review_request_event()
+    _event(monkeypatch)
+    run.gh_pages = _request_pages(pr, request, [])
+    run.gh = Mock(side_effect=[{"id": 99}, pr, {"id": 900}])
+    run.run()
+
+    (notice,) = _gate_comment_calls(run)
+    assert notice.args[0] == "POST"
+    body = notice.args[2]["body"]
+    assert "remove the outstanding `all-hands-bot` request" in body
+    assert "trigger label" not in body
+    assert "scheduled" not in body.lower()
+
+    monkeypatch.delenv("AUTOMATION_EVENT_PAYLOAD")
+    run.gh_pages = _request_pages(pr, request, [_comment(body)])
+    run.gh = Mock(side_effect=[{"id": 99}, pr, {}])
+    run.run()
+
+    run.dispatcher.deliver.assert_not_called()
+    assert not _gate_comment_calls(run)
+    (update,) = [call for call in run.gh.call_args_list if call.args[0] == "PATCH"]
+    assert update.args[1] == "/issues/comments/900"
+    scheduled_body = update.args[2]["body"]
+    assert "<!-- openhands-review-gate:large:head-2 -->" in scheduled_body
+    assert "scheduled scan" in scheduled_body
+    assert "remove the outstanding" not in scheduled_body
+
+
 def test_reviewer_event_body_names_the_request_retry_not_a_scan(
     tmp_path, monkeypatch
 ):

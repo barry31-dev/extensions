@@ -25,7 +25,8 @@ This skill is activated by:
 - Skips a pull request when additions plus deletions exceed the configured
   `max_diff_lines` limit (default 800, `0` disables the size gate), including
   explicit reviewer requests; labeled/requested heads receive an explanation
-  comment and unrequested scheduled candidates are skipped silently
+  comment and unrequested scheduled candidates are skipped silently. Changing
+  the limit does not interrupt a review already in progress
 - Ignores checks and workflow runs recorded for an obsolete head, so a stale
   failure cannot block the push that fixed it
 - Explicit reviewer requests include draft PRs in both event mode and scheduled
@@ -43,9 +44,9 @@ This skill is activated by:
 - Posts no managed gate comment for an unrequested PR that is merely red or
   pending - the comment answers an explicit request, so a scan over a large
   backlog cannot storm the PRs with comments
-- Names the retry the deployment actually has in the waiting comment: a
-  scheduled scan where a cron trigger exists, and removing and re-requesting the
-  bot where only the event trigger does
+- Explains how to retry in waiting and large-diff comments. Scheduled scans
+  recheck the updated head. On event-only deployments, remove the outstanding
+  request and request the bot again
 - Rewrites its own managed gate comment in place when the retry wording changes,
   so switching a deployment from the event trigger to a cron scan updates the
   outstanding-request explanation instead of leaving the old instruction
