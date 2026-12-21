@@ -941,8 +941,13 @@ class PullRequestReviewer(GitHubRepository):
                 "conversation was started:"
             )
             action = (
-                "Split the pull request into smaller changes and apply the "
-                "trigger label to the resulting head when it is ready for review."
+                "Reduce the diff to fit the budget and push. The next scheduled "
+                "scan rechecks the updated head."
+                if scheduled
+                else "Reduce the diff to fit the budget and push. Then remove the "
+                f"outstanding `{self.trigger_reviewer}` request and request "
+                f"`{self.trigger_reviewer}` again. GitHub will not accept a "
+                "second request while the first is still outstanding."
             )
         elif state == "blocked":
             heading = "### ⚠️ Review paused: current-head checks did not pass"

@@ -1431,6 +1431,13 @@ def _process_repo(
             print(f"  PR #{number} has `{TRIGGER_LABEL}` but no matching labeled event; skipping")
             continue
 
+        # The budget gates new reviews only. A size-only skip uses a separate
+        # key so a smaller head can still be retried for the same label event.
+        key = _review_key(number, label_event["id"])
+        if key in reviews:
+            print(f"  PR #{number} label event {label_event['id']} already tracked ({reviews[key].get('status')})")
+            continue
+
         try:
             size_exceeded, diff_lines = diff_exceeds_limit(fresh_pr, MAX_DIFF_LINES)
         except ValueError as exc:
@@ -1439,8 +1446,8 @@ def _process_repo(
                 f"skipping this PR and retrying next scan: {exc}"
             )
             continue
-        size_key = f'{number}:label:{label_event["id"]}:large:{fresh_head_sha}'
         if size_exceeded:
+            size_key = f"{key}:large:{fresh_head_sha}"
             posted = _post_diff_gate_comment(
                 github_token, repo, number, fresh_head_sha, diff_lines, MAX_DIFF_LINES
             )
@@ -1460,11 +1467,6 @@ def _process_repo(
                 f"  PR #{number} head {fresh_head_sha[:12]} exceeds the "
                 f"max_diff_lines={MAX_DIFF_LINES}; no review started"
             )
-            continue
-
-        key = _review_key(number, label_event["id"])
-        if key in reviews:
-            print(f"  PR #{number} label event {label_event['id']} already tracked ({reviews[key].get('status')})")
             continue
 
         conv_id = _process_review_request(

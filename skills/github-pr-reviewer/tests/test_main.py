@@ -595,6 +595,18 @@ class TestStandaloneDiffGate(unittest.TestCase):
         gate_comment.assert_not_called()
         process.assert_called_once()
 
+    def test_lowering_budget_does_not_gate_a_review_already_in_progress(self):
+        active = {"status": "active", "head_sha": "head-1", "conversation_id": "running"}
+        self.state["reviews"]["42:label:11"] = active
+        with patch.object(main, "_check_conversation_completion") as check:
+            gate_comment, process = self._poll(limit=800)
+
+        gate_comment.assert_not_called()
+        process.assert_not_called()
+        check.assert_called_once()
+        self.assertIs(check.call_args.args[0], active)
+        self.assertEqual(self.state["reviews"], {"42:label:11": active})
+
     def test_notice_keeps_one_owned_comment_across_repeated_polls(self):
         comments = []
 
